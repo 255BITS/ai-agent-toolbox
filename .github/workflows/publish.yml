@@ -21,11 +21,11 @@ jobs:
       source_version: ${{ steps.source.outputs.version }}
       source_prerelease: ${{ steps.source.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Build, check and test distributions
@@ -56,7 +56,7 @@ jobs:
             404) echo 'publish=true' >> "$GITHUB_OUTPUT" ;;
             *) echo "PyPI version lookup returned HTTP $status" >&2; exit 1 ;;
           esac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.registry.outputs.publish == 'true'
         with:
           name: distributions
@@ -78,7 +78,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: distributions
           path: dist/
