@@ -288,9 +288,16 @@ Workflows and agent loops involve multiple calls to a LLM provider.
 
 MIT
 
-## Credits
+## Support and credits
 
-AI Agent Toolbox is created and maintained by <a href="255labs.xyz">255labs.xyz</a>
+For parser bugs, [open a GitHub issue](https://github.com/255BITS/ai-agent-toolbox/issues)
+with a minimal example of the input chunks and the expected tool call.
+Remove secrets and customer data first.
+
+AI Agent Toolbox is maintained by [255labs](https://255labs.xyz/consulting/ai/ai-agents.html?project=ai-agent-toolbox#contact).
+We offer paid integration help for teams connecting a streaming model to an API.
+For example, we can help validate tool arguments before execution and add
+regression tests for calls split across chunks.
 
 ## GitHub source releases
 
