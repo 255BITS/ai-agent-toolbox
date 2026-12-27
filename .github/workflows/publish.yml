@@ -37,6 +37,11 @@ jobs:
           python -m pip install "${wheels[0]}[dev]"
           python -m pytest
           python benchmarks/parsing.py
+      - name: Run the packaged tests from the source distribution
+        run: |
+          source_dir=$(mktemp -d)
+          tar -xzf dist/*.tar.gz -C "$source_dir" --strip-components=1
+          (cd "$source_dir" && python -m pytest)
       - name: Check the version change for GitHub Releases
         id: source
         env:

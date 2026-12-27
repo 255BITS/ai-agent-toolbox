@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 yaml = pytest.importorskip("yaml")  # Installed by the CI test matrix.
-WORKFLOW = Path(__file__).parents[1] / ".github/workflows/main-merge-prerelease.yml"
+WORKFLOW = Path(__file__).parents[2] / ".github/workflows/main-merge-prerelease.yml"
 REPO = "255BITS/ai-agent-toolbox"
 SHA = "013d24df2374086c6cec33fcd4d99f9e0555c5e6"
 MERGED = {
