@@ -1,15 +1,48 @@
 name: Main merge prerelease
 
 on:
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
 
 permissions: {}
 
 jobs:
+  lookup:
+    if: github.repository == '255BITS/ai-agent-toolbox' && !github.event.deleted && !github.event.forced && !github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      number: ${{ steps.merge.outputs.number }}
+    steps:
+      - name: Find the PR merged at the pushed commit
+        id: merge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The push can arrive before GitHub indexes the merged pull request.
+          for delay in 0 2 4 8; do
+            sleep "$delay"
+            number=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+              jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+                .[] | select(.merged_at and .base.repo.full_name == $repo
+                  and .base.ref == "main" and .merge_commit_sha == $sha) | .number')
+            if [[ -n "$number" ]]; then
+              if [[ ! "$number" =~ ^[1-9][0-9]*$ ]]; then
+                echo "Expected exactly one matching merged pull request." >&2
+                exit 1
+              fi
+              echo "number=$number" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No merged PR at $GITHUB_SHA. Skipping the prerelease."
+
   publish:
-    if: github.event.pull_request.merged == true
+    needs: lookup
+    if: needs.lookup.outputs.number != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -21,8 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ needs.lookup.outputs.number }}
         run: |
           if [[ ! "$MERGE_SHA" =~ ^[0-9a-f]{40}$ || ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
             echo "GitHub did not provide a valid merged commit and PR number." >&2
@@ -45,7 +78,7 @@ jobs:
           fi
 
           if ! gh api "$release_api" --silent 2>/dev/null; then
-            printf -v notes 'Source from [pull request #%s](%s/%s/pull/%s) at commit `%s`.\n\n[Publishing run](%s/%s/actions/runs/%s)' \
+            printf -v notes "Source from [pull request #%s](%s/%s/pull/%s) at commit \`%s\`.\n\n[Publishing run](%s/%s/actions/runs/%s)" \
               "$PR_NUMBER" "$GITHUB_SERVER_URL" "$GH_REPO" "$PR_NUMBER" "$MERGE_SHA" \
               "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID"
             gh release create "$tag" --repo "$GH_REPO" --verify-tag --prerelease --latest=false \

@@ -301,6 +301,11 @@ regression tests for calls split across chunks.
 
 ## GitHub source releases
 
+Each PR merged into `main` gets a source prerelease tagged `main-<full SHA>`.
+The workflow checks GitHub's merge record for the pushed commit. Direct pushes
+are skipped. If the record was delayed, rerun **Main merge prerelease** for
+that push after confirming the PR's merge SHA.
+
 Update the package version in `pyproject.toml` in the release PR. When the version
 change reaches `main`, the distribution build and tests qualify the exact
 commit for a GitHub release tagged `v<version>`. PyPI publishing runs as a

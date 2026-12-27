@@ -1,8 +1,8 @@
 """Minimal MCP server used by :mod:`examples.05.mcp_client`."""
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("Addition Server")
+mcp = MCPServer("Addition Server")
 
 
 @mcp.tool()

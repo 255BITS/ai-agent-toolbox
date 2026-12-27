@@ -14,8 +14,7 @@ from typing import Any, Dict
 
 from ai_agent_toolbox import Toolbox, XMLParser, XMLPromptFormatter
 from examples.util import anthropic_llm_call
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp import Client, StdioServerParameters
 
 SERVER_SCRIPT = Path(__file__).with_name("05.mcp_server.py")
 SERVER_PARAMS = StdioServerParameters(
@@ -48,36 +47,28 @@ def convert_input_schema(input_schema: Mapping[str, Any]) -> Dict[str, Dict[str,
     return args
 
 
-def build_remote_tool(session: ClientSession, tool_name: str):
-    """Return a coroutine function that forwards calls to the MCP session."""
+def build_remote_tool(client: Client, tool_name: str):
+    """Return a coroutine function that forwards calls to the MCP server."""
 
     async def _call_tool(**kwargs: Any) -> Any:
-        return await session.call_tool(tool_name, kwargs)
+        return await client.call_tool(tool_name, kwargs)
 
     return _call_tool
 
 
-async def register_remote_tools(session: ClientSession, toolbox: Toolbox) -> None:
-    """Populate ``toolbox`` with the tools advertised by ``session``."""
-
-    print("Initializing MCP session")
-    await session.initialize()
+async def register_remote_tools(client: Client, toolbox: Toolbox) -> None:
+    """Populate ``toolbox`` with the tools advertised by the MCP server."""
 
     print("Listing tools")
-    tool_groups = await session.list_tools()
-    for kind, tools in tool_groups:
-        if kind != "tools":
-            continue
-
-        for tool in tools:
-            args = convert_input_schema(tool.inputSchema)
-            print(f'adding tool "{tool.name}" with arguments {args}')
-            toolbox.add_tool(
-                name=tool.name,
-                fn=build_remote_tool(session, tool.name),
-                description=tool.description or "",
-                args=args,
-            )
+    for tool in (await client.list_tools()).tools:
+        args = convert_input_schema(tool.input_schema)
+        print(f'adding tool "{tool.name}" with arguments {args}')
+        toolbox.add_tool(
+            name=tool.name,
+            fn=build_remote_tool(client, tool.name),
+            description=tool.description or "",
+            args=args,
+        )
 
 
 async def run() -> None:
@@ -85,26 +76,25 @@ async def run() -> None:
     parser = XMLParser(tag="use_tool")
     formatter = XMLPromptFormatter(tag="use_tool")
 
-    async with stdio_client(SERVER_PARAMS) as (read, write):
-        async with ClientSession(read, write) as session:
-            await register_remote_tools(session, toolbox)
+    async with Client(SERVER_PARAMS) as client:
+        await register_remote_tools(client, toolbox)
 
-            system_prompt = "You are testing a tool.\n" + formatter.usage_prompt(toolbox)
-            prompt = "Use the tool to add 5 + 7"
-            response = anthropic_llm_call(prompt=prompt, system_prompt=system_prompt)
+        system_prompt = "You are testing a tool.\n" + formatter.usage_prompt(toolbox)
+        prompt = "Use the tool to add 5 + 7"
+        response = anthropic_llm_call(prompt=prompt, system_prompt=system_prompt)
 
-            for event in parser.parse(response):
-                if not event.is_tool_call:
-                    continue
+        for event in parser.parse(response):
+            if not event.is_tool_call:
+                continue
 
-                print("Calling tool", event.tool)
-                tool_response = await toolbox.use_async(event)
+            print("Calling tool", event.tool)
+            tool_response = await toolbox.use_async(event)
 
-                if tool_response is None:
-                    print("No matching tool found.")
-                    continue
+            if tool_response is None:
+                print("No matching tool found.")
+                continue
 
-                print("Result", tool_response)
+            print("Result", tool_response)
 
 
 if __name__ == "__main__":
